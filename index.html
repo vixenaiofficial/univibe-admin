@@ -1,0 +1,410 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex,nofollow">
+<title>UniVibe Admin</title>
+<style>
+:root{--bg:#0f1115;--panel:#171a21;--panel2:#13161c;--line:#262b36;--text:#e6e8ee;--muted:#8a93a6;--accent:#6d7cff;--danger:#e5484d;--ok:#30a46c;--warn:#f5a524}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--text);font:14px/1.45 system-ui,-apple-system,Segoe UI,Roboto,sans-serif}
+header{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:12px 20px;border-bottom:1px solid var(--line);background:var(--panel);flex-wrap:wrap}
+header b{font-size:15px}
+nav{display:flex;gap:4px;padding:8px 20px;border-bottom:1px solid var(--line);flex-wrap:wrap}
+nav button{background:none;border:0;color:var(--muted);padding:8px 12px;border-radius:6px;cursor:pointer;font:inherit}
+nav button.on{background:var(--line);color:var(--text)}
+main{padding:20px;max-width:1280px;margin:auto}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(160px,1fr));gap:12px;margin-bottom:20px}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:14px}
+.card .n{font-size:24px;font-weight:600}
+.card .l{color:var(--muted);font-size:12px}
+.card.warn .n{color:var(--warn)}
+.card.danger .n{color:var(--danger)}
+.section{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:14px;margin-bottom:20px}
+.section h3{margin:0 0 10px;font-size:14px;color:var(--muted);font-weight:500}
+.chart{display:flex;align-items:flex-end;gap:6px;height:160px}
+.col{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:flex-end;height:100%}
+.col .bars{display:flex;align-items:flex-end;gap:2px;height:130px;width:100%}
+.col .bars i{flex:1;border-radius:3px 3px 0 0;min-height:1px}
+.col .d{font-size:10px;color:var(--muted);margin-top:4px}
+.legend{display:flex;gap:14px;font-size:12px;color:var(--muted);margin-bottom:8px;flex-wrap:wrap}
+.legend span::before{content:"";display:inline-block;width:10px;height:10px;border-radius:2px;margin-right:6px;vertical-align:middle;background:var(--c)}
+table{width:100%;border-collapse:collapse;background:var(--panel);border:1px solid var(--line);border-radius:10px;overflow:hidden}
+th,td{text-align:left;padding:9px 10px;border-bottom:1px solid var(--line);vertical-align:top}
+th{color:var(--muted);font-weight:500;font-size:12px;background:var(--panel2)}
+td.wrap{max-width:360px;word-break:break-word}
+.muted{color:var(--muted);font-size:12px}
+input,select,textarea{background:#0c0e12;color:var(--text);border:1px solid var(--line);border-radius:6px;padding:7px 9px;font:inherit}
+textarea{width:100%;min-height:60px}
+button.act{background:var(--accent);color:#fff;border:0;border-radius:6px;padding:6px 10px;cursor:pointer;font:inherit;margin:2px}
+button.act:disabled{opacity:.4;cursor:not-allowed}
+button.act.danger{background:var(--danger)}
+button.act.ghost{background:var(--line)}
+button.link{background:none;border:0;color:var(--accent);cursor:pointer;padding:0;font:inherit;text-align:left}
+.bar{display:flex;gap:8px;align-items:center;margin-bottom:12px;flex-wrap:wrap}
+.pill{display:inline-block;padding:2px 8px;border-radius:99px;font-size:11px;background:var(--line);color:var(--muted)}
+.pill.super_admin{background:#3b2f6b;color:#c9bfff}.pill.admin{background:#1f3b5c;color:#9fd0ff}.pill.moderator{background:#3c3520;color:#ffd77a}
+.pill.hidden_s{background:#3c3520;color:#ffd77a}.pill.removed{background:#4a1d1f;color:#ffb3b5}.pill.active{background:#1d3a2a;color:#9be3b8}
+#login{max-width:340px;margin:12vh auto;background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:24px}
+#login input{width:100%;margin:6px 0}
+#login button{width:100%;margin-top:8px}
+.msg{color:var(--warn);min-height:18px;margin-top:8px}
+#drawer{position:fixed;top:0;right:0;bottom:0;width:min(460px,100%);background:var(--panel);border-left:1px solid var(--line);padding:20px;overflow:auto;box-shadow:-8px 0 24px rgba(0,0,0,.4)}
+#drawer .x{float:right}
+.kv{display:grid;grid-template-columns:140px 1fr;gap:6px 10px;margin:10px 0}
+.kv div:nth-child(odd){color:var(--muted)}
+.hidden{display:none!important}
+</style>
+</head>
+<body>
+
+<div id="login" class="hidden">
+  <h2 style="margin:0 0 4px">UniVibe Admin</h2>
+  <div class="muted" style="margin-bottom:12px">Staff sign-in only</div>
+  <input id="email" type="email" placeholder="Email" autocomplete="username">
+  <input id="password" type="password" placeholder="Password" autocomplete="current-password">
+  <button class="act" id="signin">Sign in</button>
+  <div class="msg" id="loginMsg"></div>
+</div>
+
+<div id="app" class="hidden">
+<header>
+  <b>UniVibe Admin</b>
+  <div><span id="who" class="muted" style="margin-right:12px"></span><button class="act ghost" id="signout">Sign out</button></div>
+</header>
+<nav id="tabs">
+  <button data-tab="overview" class="on">Overview</button>
+  <button data-tab="analytics">Analytics</button>
+  <button data-tab="reports">Reports</button>
+  <button data-tab="posts">Posts</button>
+  <button data-tab="users">Users</button>
+  <button data-tab="universities">Universities</button>
+  <button data-tab="audit">Audit log</button>
+</nav>
+<main>
+
+  <section id="tab-overview">
+    <div class="grid" id="stats"></div>
+    <div class="section">
+      <h3>Last 14 days</h3>
+      <div class="legend">
+        <span style="--c:#6d7cff">Signups</span>
+        <span style="--c:#30a46c">Posts</span>
+        <span style="--c:#f5a524">Reports</span>
+      </div>
+      <div class="chart" id="chart"></div>
+    </div>
+  </section>
+
+  <section id="tab-analytics" class="hidden">
+    <div class="bar">
+      <select id="anaDays"><option value="7">7 days</option><option value="14" selected>14 days</option><option value="30">30 days</option><option value="90">90 days</option></select>
+      <button class="act ghost" id="reloadAna">Reload</button>
+    </div>
+    <table><thead><tr><th>Day</th><th>Signups</th><th>Posts</th><th>Comments</th><th>Reports</th></tr></thead><tbody id="anaRows"></tbody></table>
+  </section>
+
+  <section id="tab-reports" class="hidden">
+    <div class="bar">
+      <select id="reportStatus"><option value="pending">Pending</option><option value="reviewing">Reviewing</option><option value="resolved">Resolved</option><option value="dismissed">Dismissed</option><option value="all">All</option></select>
+      <button class="act ghost" id="reloadReports">Reload</button>
+    </div>
+    <table><thead><tr><th>When</th><th>Reason</th><th>Target</th><th>Details</th><th>Reporter</th><th>Actions</th></tr></thead><tbody id="reportRows"></tbody></table>
+  </section>
+
+  <section id="tab-posts" class="hidden">
+    <div class="bar">
+      <select id="postStatus"><option value="all">All statuses</option><option value="active">Active</option><option value="hidden">Hidden</option><option value="removed">Removed</option></select>
+      <input id="postSearch" placeholder="Search content or author">
+      <button class="act ghost" id="searchPosts">Search</button>
+    </div>
+    <table><thead><tr><th>When</th><th>Author</th><th>Content</th><th>Status</th><th>Engagement</th><th>Actions</th></tr></thead><tbody id="postRows"></tbody></table>
+  </section>
+
+  <section id="tab-users" class="hidden">
+    <div class="bar">
+      <input id="userSearch" placeholder="Search username">
+      <button class="act ghost" id="searchUsers">Search</button>
+    </div>
+    <table><thead><tr><th>Username</th><th>Role</th><th>Faculty</th><th>Posts</th><th>Followers</th><th>Joined</th><th>Change role</th></tr></thead><tbody id="userRows"></tbody></table>
+  </section>
+
+  <section id="tab-universities" class="hidden">
+    <div class="muted" style="margin-bottom:10px" id="uniNote"></div>
+    <table><thead><tr><th>Name</th><th>Short</th><th>State</th><th>Verified</th><th>Ownership</th><th>Status</th><th>Action</th></tr></thead><tbody id="uniRows"></tbody></table>
+  </section>
+
+  <section id="tab-audit" class="hidden">
+    <div class="bar"><button class="act ghost" id="reloadAudit">Reload</button></div>
+    <table><thead><tr><th>When</th><th>Staff</th><th>Action</th><th>Target</th><th>Reason</th></tr></thead><tbody id="auditRows"></tbody></table>
+  </section>
+</main>
+</div>
+
+<div id="drawer" class="hidden"><button class="act ghost x" id="closeDrawer">Close</button><div id="drawerBody"></div></div>
+
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"></script>
+<script>
+const SUPABASE_URL = "https://hwbighlnbmehfkyvtnfm.supabase.co";
+const SUPABASE_KEY = "sb_publishable_T-gv9RuRhGh7EU9fzAXiNg_UdJ5sPeH";
+const sb = supabase.createClient(SUPABASE_URL, SUPABASE_KEY, { auth: { persistSession: true } });
+
+let myRole = "";
+
+const $ = (id) => document.getElementById(id);
+const esc = (s) => String(s ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const fmt = (t) => t ? new Date(t).toLocaleString() : "";
+const snip = (s, n = 140) => { const t = String(s ?? ""); return esc(t.length > n ? t.slice(0, n) + "…" : t); };
+const isSuper = () => myRole === "super_admin";
+
+async function rpc(name, args) {
+  const { data, error } = await sb.rpc(name, args ?? {});
+  if (error) throw new Error(error.message);
+  return data;
+}
+
+function showLogin(msg) {
+  $("app").classList.add("hidden");
+  $("drawer").classList.add("hidden");
+  $("login").classList.remove("hidden");
+  $("loginMsg").textContent = msg || "";
+}
+
+async function enter() {
+  const { data: { user } } = await sb.auth.getUser();
+  if (!user) return showLogin();
+  try { await rpc("admin_overview"); }
+  catch (e) { await sb.auth.signOut(); return showLogin("This account is not staff."); }
+  const { data: prof } = await sb.from("profiles").select("username, role").eq("id", user.id).maybeSingle();
+  myRole = prof?.role ?? "";
+  $("who").textContent = `${prof?.username ?? user.email} (${myRole})`;
+  $("uniNote").textContent = isSuper()
+    ? "Super admin: you can enable or disable universities. A reason is required and is logged."
+    : "Read-only: only super admins can enable or disable universities.";
+  $("login").classList.add("hidden");
+  $("app").classList.remove("hidden");
+  loadOverview();
+}
+
+$("signin").onclick = async () => {
+  $("loginMsg").textContent = "Signing in…";
+  const { error } = await sb.auth.signInWithPassword({ email: $("email").value.trim(), password: $("password").value });
+  if (error) return ($("loginMsg").textContent = error.message);
+  $("password").value = "";
+  enter();
+};
+$("password").addEventListener("keydown", e => { if (e.key === "Enter") $("signin").click(); });
+$("signout").onclick = async () => { await sb.auth.signOut(); showLogin(); };
+$("closeDrawer").onclick = () => $("drawer").classList.add("hidden");
+
+const LOADERS = { overview: loadOverview, analytics: loadAnalytics, reports: loadReports, posts: loadPosts, users: loadUsers, universities: loadUniversities, audit: loadAudit };
+document.querySelectorAll("#tabs button").forEach(b => b.onclick = () => {
+  document.querySelectorAll("#tabs button").forEach(x => x.classList.toggle("on", x === b));
+  document.querySelectorAll("main section").forEach(s => s.classList.add("hidden"));
+  $("tab-" + b.dataset.tab).classList.remove("hidden");
+  LOADERS[b.dataset.tab]();
+});
+
+/* ---------- Overview ---------- */
+async function loadOverview() {
+  const s = await rpc("admin_overview");
+  const cards = [
+    ["Users", s.users], ["Staff", s.staff], ["Active posts", s.posts_active],
+    ["Hidden posts", s.posts_hidden, "warn"], ["Removed posts", s.posts_removed],
+    ["Comments", s.comments], ["Pending reports", s.reports_pending, s.reports_pending ? "danger" : ""],
+    ["Reviewing", s.reports_reviewing, "warn"], ["Universities", s.universities],
+    ["Signups (7d)", s.signups_7d], ["Posts (7d)", s.posts_7d]
+  ];
+  $("stats").innerHTML = cards.map(([l, n, cls]) => `<div class="card ${cls || ""}"><div class="n">${esc(n)}</div><div class="l">${esc(l)}</div></div>`).join("");
+  const days = await rpc("admin_analytics", { p_days: 14 });
+  drawChart(days || []);
+}
+
+function drawChart(days) {
+  const max = Math.max(1, ...days.flatMap(d => [d.signups, d.posts, d.reports]));
+  const h = v => Math.max(1, Math.round((v / max) * 130));
+  $("chart").innerHTML = days.map(d => {
+    const label = String(d.day).slice(5);
+    return `<div class="col" title="${esc(d.day)}: ${d.signups} signups, ${d.posts} posts, ${d.reports} reports">
+      <div class="bars">
+        <i style="height:${h(d.signups)}px;background:#6d7cff"></i>
+        <i style="height:${h(d.posts)}px;background:#30a46c"></i>
+        <i style="height:${h(d.reports)}px;background:#f5a524"></i>
+      </div>
+      <div class="d">${esc(label)}</div></div>`;
+  }).join("");
+}
+
+/* ---------- Analytics ---------- */
+async function loadAnalytics() {
+  const days = await rpc("admin_analytics", { p_days: Number($("anaDays").value) });
+  $("anaRows").innerHTML = (days || []).slice().reverse().map(d => `<tr>
+    <td>${esc(d.day)}</td><td>${esc(d.signups)}</td><td>${esc(d.posts)}</td><td>${esc(d.comments)}</td><td>${esc(d.reports)}</td>
+  </tr>`).join("") || `<tr><td colspan="5" class="muted">No data.</td></tr>`;
+}
+$("anaDays").onchange = loadAnalytics;
+$("reloadAna").onclick = loadAnalytics;
+
+/* ---------- Reports ---------- */
+async function loadReports() {
+  const rows = await rpc("admin_list_reports", { p_status: $("reportStatus").value, p_limit: 100 });
+  $("reportRows").innerHTML = rows.length ? rows.map(r => {
+    const isPost = r.target_type === "post" && /^\d+$/.test(r.target_id);
+    const snap = r.snapshot ? snip(JSON.stringify(r.snapshot), 180) : "";
+    const actions = isPost ? `
+      <button class="act ghost" data-a="hide" data-t="${esc(r.target_id)}">Hide</button>
+      <button class="act danger" data-a="remove" data-t="${esc(r.target_id)}">Remove</button>
+      <button class="act ghost" data-a="restore" data-t="${esc(r.target_id)}">Restore</button>` : "";
+    return `<tr>
+      <td>${fmt(r.created_at)}</td>
+      <td>${esc(r.reason)}</td>
+      <td class="wrap">${esc(r.target_type)} #${esc(r.target_id)}<div class="muted">${snap}</div></td>
+      <td class="wrap">${esc(r.details)}</td>
+      <td>${esc(r.reporter_username)}</td>
+      <td class="wrap">${actions}
+        <button class="act ghost" data-resolve="${r.id}" data-s="resolved">Resolve</button>
+        <button class="act ghost" data-resolve="${r.id}" data-s="dismissed">Dismiss</button></td>
+    </tr>`;
+  }).join("") : `<tr><td colspan="6" class="muted">No reports.</td></tr>`;
+}
+$("reportRows").addEventListener("click", async (e) => {
+  const b = e.target.closest("button");
+  if (!b) return;
+  try {
+    if (b.dataset.a) {
+      const reason = prompt(`Reason to ${b.dataset.a} this post (recorded in audit log):`, "");
+      if (!reason) return;
+      await rpc("moderate_content", { p_target_type: "post", p_target_id: Number(b.dataset.t), p_action: b.dataset.a, p_reason: reason, p_report_id: null });
+    } else if (b.dataset.resolve) {
+      const note = prompt(`Note for ${b.dataset.s} (recorded in audit log):`, "");
+      if (note === null) return;
+      await rpc("resolve_report", { p_report_id: Number(b.dataset.resolve), p_status: b.dataset.s, p_note: note });
+    }
+    loadReports();
+  } catch (err) { alert(err.message); }
+});
+$("reloadReports").onclick = loadReports;
+$("reportStatus").onchange = loadReports;
+
+/* ---------- Posts ---------- */
+async function loadPosts() {
+  const rows = await rpc("admin_list_posts", { p_status: $("postStatus").value, p_search: $("postSearch").value.trim(), p_limit: 100 });
+  $("postRows").innerHTML = rows.length ? rows.map(p => `<tr>
+    <td>${fmt(p.created_at)}</td>
+    <td>${esc(p.author_name)}<div class="muted">${esc(p.hub_tag || "")}</div></td>
+    <td class="wrap">${snip(p.content, 200)}${p.media_type ? `<div class="muted">media: ${esc(p.media_type)}</div>` : ""}</td>
+    <td><span class="pill ${esc(p.status)}">${esc(p.status)}</span></td>
+    <td class="muted">♥ ${esc(p.likes_count)} · 💬 ${esc(p.comments_count)}</td>
+    <td class="wrap">
+      <button class="act ghost" data-pa="hide" data-pid="${p.id}" ${p.status === "hidden" ? "disabled" : ""}>Hide</button>
+      <button class="act danger" data-pa="remove" data-pid="${p.id}" ${p.status === "removed" ? "disabled" : ""}>Remove</button>
+      <button class="act ghost" data-pa="restore" data-pid="${p.id}" ${p.status === "active" ? "disabled" : ""}>Restore</button>
+    </td>
+  </tr>`).join("") : `<tr><td colspan="6" class="muted">No posts match.</td></tr>`;
+}
+$("postRows").addEventListener("click", async (e) => {
+  const b = e.target.closest("[data-pa]");
+  if (!b || b.disabled) return;
+  const reason = prompt(`Reason to ${b.dataset.pa} this post (recorded in audit log):`, "");
+  if (!reason) return;
+  try {
+    await rpc("moderate_content", { p_target_type: "post", p_target_id: Number(b.dataset.pid), p_action: b.dataset.pa, p_reason: reason, p_report_id: null });
+    loadPosts();
+  } catch (err) { alert(err.message); }
+});
+$("searchPosts").onclick = loadPosts;
+$("postStatus").onchange = loadPosts;
+$("postSearch").addEventListener("keydown", e => { if (e.key === "Enter") loadPosts(); });
+
+/* ---------- Users ---------- */
+async function loadUsers() {
+  const rows = await rpc("admin_list_users", { p_search: $("userSearch").value.trim(), p_limit: 100 });
+  $("userRows").innerHTML = rows.map(u => `<tr>
+    <td><button class="link" data-detail="${u.id}">${esc(u.username)}</button></td>
+    <td><span class="pill ${esc(u.role)}">${esc(u.role)}</span></td>
+    <td>${esc(u.faculty)}</td><td>${esc(u.posts_count)}</td><td>${esc(u.followers_count)}</td>
+    <td>${fmt(u.created_at)}</td>
+    <td>${isSuper()
+      ? `<select data-user="${u.id}">${["student","moderator","admin","super_admin"].map(r => `<option ${r === u.role ? "selected" : ""}>${r}</option>`).join("")}</select>
+         <button class="act ghost" data-setrole="${u.id}">Save</button>`
+      : `<span class="muted">Super admins only</span>`}</td>
+  </tr>`).join("") || `<tr><td colspan="7" class="muted">No users.</td></tr>`;
+}
+$("userRows").addEventListener("click", async (e) => {
+  const d = e.target.closest("[data-detail]");
+  if (d) return openUser(d.dataset.detail);
+  const b = e.target.closest("[data-setrole]");
+  if (!b) return;
+  const sel = document.querySelector(`select[data-user="${b.dataset.setrole}"]`);
+  if (!confirm(`Set role to ${sel.value}?`)) return;
+  try { await rpc("set_user_role", { p_user_id: b.dataset.setrole, p_role: sel.value }); loadUsers(); }
+  catch (err) { alert(err.message); }
+});
+$("searchUsers").onclick = loadUsers;
+$("userSearch").addEventListener("keydown", e => { if (e.key === "Enter") loadUsers(); });
+
+async function openUser(id) {
+  const d = await rpc("admin_user_detail", { p_user_id: id });
+  const p = d.profile || {};
+  $("drawerBody").innerHTML = `
+    <h2 style="margin:24px 0 4px">${esc(p.username)}</h2>
+    <span class="pill ${esc(p.role)}">${esc(p.role)}</span>
+    <div class="kv">
+      <div>Faculty</div><div>${esc(p.faculty)}</div>
+      <div>Department</div><div>${esc(p.department)}</div>
+      <div>Karma</div><div>${esc(p.karma)}</div>
+      <div>Followers</div><div>${esc(p.followers_count)}</div>
+      <div>Following</div><div>${esc(p.following_count)}</div>
+      <div>Joined</div><div>${fmt(p.created_at)}</div>
+      <div>Last active</div><div>${fmt(p.activity_seen_at)}</div>
+      <div>Posts</div><div>${esc(d.posts_total)} (${esc(d.posts_removed)} not active)</div>
+      <div>Comments</div><div>${esc(d.comments_total)}</div>
+      <div>Reports against posts</div><div>${esc(d.reports_against_posts)}</div>
+      <div>Reports filed</div><div>${esc(d.reports_filed)}</div>
+      <div>Staff actions on user</div><div>${esc(d.staff_actions_on_user)}</div>
+    </div>
+    <h3 style="color:var(--muted);font-weight:500">Recent posts</h3>
+    ${(d.recent_posts || []).map(x => `<div class="section" style="padding:10px"><div class="muted">${fmt(x.created_at)} · ${esc(x.status)} · ♥ ${esc(x.likes_count)} · 💬 ${esc(x.comments_count)}</div><div>${snip(x.content, 240)}</div></div>`).join("") || `<div class="muted">No posts.</div>`}
+  `;
+  $("drawer").classList.remove("hidden");
+}
+
+/* ---------- Universities ---------- */
+async function loadUniversities() {
+  const rows = await rpc("admin_list_universities");
+  $("uniRows").innerHTML = rows.map(u => `<tr>
+    <td>${esc(u.name)}</td><td>${esc(u.short_name)}</td><td>${esc(u.state)}</td>
+    <td>${u.is_verified ? "Yes" : "No"}</td><td>${esc(u.ownership)}</td>
+    <td><span class="pill ${u.is_active ? "active" : "removed"}">${u.is_active ? "active" : "disabled"}</span></td>
+    <td>${isSuper()
+      ? `<button class="act ${u.is_active ? "danger" : ""}" data-uni="${u.id}" data-on="${u.is_active ? "0" : "1"}">${u.is_active ? "Disable" : "Enable"}</button>`
+      : `<span class="muted">Super admins only</span>`}</td>
+  </tr>`).join("") || `<tr><td colspan="7" class="muted">No universities.</td></tr>`;
+}
+$("uniRows").addEventListener("click", async (e) => {
+  const b = e.target.closest("[data-uni]");
+  if (!b) return;
+  const on = b.dataset.on === "1";
+  const reason = prompt(`Reason to ${on ? "enable" : "disable"} this university (recorded in audit log):`, "");
+  if (!reason) return;
+  try {
+    await rpc("admin_set_university_active", { p_id: Number(b.dataset.uni), p_active: on, p_reason: reason });
+    loadUniversities();
+  } catch (err) { alert(err.message); }
+});
+
+/* ---------- Audit ---------- */
+async function loadAudit() {
+  const rows = await rpc("admin_list_audit", { p_limit: 200 });
+  $("auditRows").innerHTML = rows.map(a => `<tr>
+    <td>${fmt(a.created_at)}</td><td>${esc(a.moderator_username)}</td><td>${esc(a.action)}</td>
+    <td>${esc(a.target_type)} ${esc(a.target_id)}</td><td class="wrap">${esc(a.reason)}</td>
+  </tr>`).join("") || `<tr><td colspan="5" class="muted">No actions yet.</td></tr>`;
+}
+$("reloadAudit").onclick = loadAudit;
+
+enter();
+</script>
+</body>
+</html>
