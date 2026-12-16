@@ -138,6 +138,8 @@ textarea.field{width:100%;min-height:70px;resize:vertical}
 .loginbox .btn{width:100%;margin-top:12px;padding:10px}
 .toast{position:fixed;bottom:18px;left:50%;transform:translateX(-50%);background:#1a1f2c;border:1px solid var(--line2);padding:10px 14px;border-radius:12px;box-shadow:0 10px 30px rgba(0,0,0,.4);opacity:0;transition:opacity .2s;pointer-events:none;z-index:60;max-width:90vw}
 .toast.on{opacity:1}
+.switch{display:inline-flex;align-items:center;gap:6px;font-size:12px;color:var(--muted);cursor:pointer}
+.switch input{accent-color:#a855f7;width:16px;height:16px}
 .hidden{display:none!important}
 .empty{padding:28px;text-align:center;color:var(--muted)}
 
@@ -184,6 +186,7 @@ body::before{content:"";position:fixed;inset:-20%;pointer-events:none;z-index:-1
       <button data-tab="users"><span class="ic">◉</span>Users<span class="count" id="navSusp"></span></button>
       <button data-tab="analytics"><span class="ic">∿</span>Analytics</button>
       <button data-tab="actions"><span class="ic">↺</span>Actions &amp; undo</button>
+      <button data-tab="controls"><span class="ic">⏻</span>Controls</button>
       <button data-tab="universities"><span class="ic">▦</span>Universities</button>
     </nav>
     <div class="side-foot" id="sideFoot">Every action is logged with a reason and can be undone unless it is a role change or a university change.</div>
@@ -278,6 +281,35 @@ body::before{content:"";position:fixed;inset:-20%;pointer-events:none;z-index:-1
       <table class="tbl"><thead><tr><th>When</th><th>Staff</th><th>Action</th><th>Target</th><th>Reason</th><th>State</th><th></th></tr></thead><tbody id="actRows"></tbody></table>
     </section>
 
+    <!-- CONTROLS -->
+    <section id="tab-controls" class="hidden">
+      <div class="two">
+        <div class="panel">
+          <h3>App switches <span class="faint" id="ctlStatus"></span></h3>
+          <div id="switches"></div>
+          <div class="bar" style="margin-top:12px">
+            <button class="btn primary" id="saveSwitches">Save changes</button>
+            <button class="btn" id="reloadSwitches">Reload</button>
+          </div>
+          <div class="faint">Each switch takes effect on the server immediately. The app reads them on launch and when it comes back online. Users see your message in the app.</div>
+        </div>
+        <div class="panel">
+          <h3>Announcements</h3>
+          <div class="tile" style="display:grid;gap:8px">
+            <input id="annTitle" class="field" placeholder="Title (shown in bold)">
+            <textarea id="annBody" class="field" placeholder="Message to all users"></textarea>
+            <div class="bar" style="margin:0">
+              <select id="annSeverity" class="field"><option value="info">Info</option><option value="warning">Warning</option><option value="critical">Critical</option></select>
+              <label class="muted"><input type="checkbox" id="annActive" checked> Active</label>
+              <input id="annExpires" type="datetime-local" class="field" title="Optional expiry">
+              <button class="btn primary" id="annSave">Publish</button>
+            </div>
+          </div>
+          <div id="annList" style="margin-top:12px"></div>
+        </div>
+      </div>
+    </section>
+
     <!-- UNIVERSITIES -->
     <section id="tab-universities" class="hidden">
       <div class="faint" style="margin-bottom:10px" id="uniNote"></div>
@@ -360,9 +392,10 @@ const TITLES = {
   users: ["Users", "Search by username or email. Open a user to suspend or manage them."],
   analytics: ["Analytics", "Trends across signups, content and reports"],
   actions: ["Actions & undo", "Everything staff have done, and how to reverse it"],
-  universities: ["Universities", "Which campuses are active on Univibe"]
+  universities: ["Universities", "Which campuses are active on Univibe"],
+  controls: ["Controls", "Switch features on or off for everyone, and publish announcements"]
 };
-const LOADERS = { overview: loadOverview, reports: loadReports, posts: loadPosts, users: loadUsers, analytics: loadAnalytics, actions: loadActions, universities: loadUniversities };
+const LOADERS = { overview: loadOverview, reports: loadReports, posts: loadPosts, users: loadUsers, analytics: loadAnalytics, actions: loadActions, universities: loadUniversities, controls: loadControls };
 function go(tab, preset) {
   document.querySelectorAll("#nav button").forEach(b => b.classList.toggle("on", b.dataset.tab === tab));
   document.querySelectorAll("main > section").forEach(s => s.classList.add("hidden"));
@@ -709,6 +742,7 @@ async function openPost(id) {
         ${p.status !== "removed" ? `<button class="btn danger" data-modpost="remove" data-id="${p.id}">Remove</button>` : ""}
         ${p.status !== "active" ? `<button class="btn good" data-modpost="restore" data-id="${p.id}">Restore</button>` : ""}
         ${a.id ? `<button class="btn" data-author="${a.id}">Open author</button>` : ""}
+        <button class="btn ${p.comments_locked ? "good" : "danger"}" data-commentlock="${p.id}" data-locked="${p.comments_locked ? "0" : "1"}">${p.comments_locked ? "Turn comments back on" : "Turn off comments"}</button>
       </div>
     </div>`);
   $("drawer").dataset.post = p.id;
@@ -791,6 +825,104 @@ document.addEventListener("click", async (e) => {
   if (mp && $("drawer").classList.contains("on")) {
     await run(() => modPost(mp.dataset.id, mp.dataset.modpost));
     openPost(mp.dataset.id);
+  }
+});
+
+
+/* ---------- controls (switches + announcements) ---------- */
+const SWITCHES = [
+  { key: "posting_enabled", label: "Posting", msg: "posting_message", icon: "✎" },
+  { key: "comments_enabled", label: "Comments", msg: "comments_message", icon: "💬" },
+  { key: "chat_enabled", label: "Chat / direct messages", msg: "chat_message", icon: "✉" },
+  { key: "uploads_enabled", label: "Photo & video uploads", msg: "uploads_message", icon: "⬆" },
+  { key: "signups_enabled", label: "New sign-ups", msg: "signups_message", icon: "＋" },
+  { key: "maintenance_mode", label: "Maintenance mode (blocks the whole app)", msg: "maintenance_message", icon: "⚠", danger: true }
+];
+let switchState = null;
+
+async function loadControls() {
+  const s = await rpc("get_app_settings");
+  switchState = s.settings;
+  $("switches").innerHTML = SWITCHES.map(sw => {
+    const on = !!switchState[sw.key];
+    const isMaint = sw.key === "maintenance_mode";
+    return `<div class="tile" style="display:grid;gap:8px;${sw.danger && on ? "border-color:rgba(248,113,113,.45)" : ""}">
+      <div style="display:flex;justify-content:space-between;align-items:center;gap:10px">
+        <b>${sw.icon} ${esc(sw.label)}</b>
+        <label class="switch"><input type="checkbox" data-sw="${sw.key}" ${on ? "checked" : ""}> <span>${isMaint ? (on ? "ON — app blocked" : "off") : (on ? "on" : "off")}</span></label>
+      </div>
+      <input class="field" data-msg="${sw.msg}" value="${esc(switchState[sw.msg] || "")}" placeholder="Message users see">
+    </div>`;
+  }).join("");
+  $("ctlStatus").textContent = "updated " + ago(s.server_time);
+  const anns = await rpc("admin_list_announcements");
+  $("annList").innerHTML = anns.length ? anns.map(a => `<div class="tile" style="display:flex;justify-content:space-between;gap:10px;align-items:flex-start">
+      <div><span class="chip ${a.severity === "critical" ? "removed" : a.severity === "warning" ? "pending" : "active"}">${esc(a.severity)}</span>
+        <b style="margin-left:6px">${esc(a.title)}</b>
+        <div class="muted" style="margin-top:4px">${snip(a.body, 200)}</div>
+        <div class="faint">${ago(a.created_at)}${a.expires_at ? " · expires " + fmt(a.expires_at) : ""}</div></div>
+      <div style="white-space:nowrap">
+        <button class="btn sm" data-annedit="${a.id}" data-title="${esc(a.title)}" data-body="${esc(a.body)}" data-sev="${esc(a.severity)}" data-active="${a.active ? 1 : 0}">Edit</button>
+        <button class="btn sm ${a.active ? "danger" : "good"}" data-anntoggle="${a.id}" data-title="${esc(a.title)}" data-body="${esc(a.body)}" data-sev="${esc(a.severity)}" data-active="${a.active ? 0 : 1}">${a.active ? "Hide" : "Show"}</button>
+      </div></div>`).join("") : '<div class="empty">No announcements yet.</div>';
+}
+
+$("saveSwitches").onclick = async () => {
+  const patch = {};
+  document.querySelectorAll("[data-sw]").forEach(el => {
+    const k = el.dataset.sw;
+    if (!!switchState[k] !== el.checked) patch[k] = el.checked;
+  });
+  document.querySelectorAll("[data-msg]").forEach(el => {
+    const k = el.dataset.msg;
+    if ((switchState[k] || "") !== el.value.trim()) patch[k] = el.value.trim();
+  });
+  if (!Object.keys(patch).length) return toast("Nothing changed");
+  if (patch.maintenance_mode === true && !confirm("Turn on maintenance mode? Users will be blocked from using the app until you turn it off.")) return;
+  const reason = prompt("Reason for this change (saved in the audit log):", "");
+  if (!reason) return;
+  await run(() => rpc("admin_update_app_settings", { p_patch: patch, p_reason: reason }), "Saved. Users see the change on their next launch or reconnect.");
+  loadControls();
+};
+$("reloadSwitches").onclick = () => loadControls().catch(e => toast("⚠ " + e.message, 4200));
+
+$("annSave").onclick = async () => {
+  const title = $("annTitle").value.trim(), body = $("annBody").value.trim();
+  if (!title || !body) return toast("Add a title and a message first");
+  const reason = prompt("Reason for publishing (saved in the audit log):", "Announcement");
+  if (!reason) return;
+  const exp = $("annExpires").value ? new Date($("annExpires").value).toISOString() : null;
+  const editing = window._editingAnn || null;
+  await run(() => rpc("admin_save_announcement", { p_id: editing, p_title: title, p_body: body, p_severity: $("annSeverity").value, p_active: $("annActive").checked, p_expires_at: exp, p_reason: reason }), editing ? "Announcement updated" : "Announcement published");
+  window._editingAnn = null;
+  $("annTitle").value = ""; $("annBody").value = ""; $("annExpires").value = "";
+  loadControls();
+};
+
+document.addEventListener("click", async (e) => {
+  const ed = e.target.closest("[data-annedit],[data-anntoggle]");
+  if (ed) {
+    const d = ed.dataset;
+    const id = Number(d.annedit || d.anntoggle);
+    if (d.annedit) {
+      $("annTitle").value = d.title; $("annBody").value = d.body; $("annSeverity").value = d.sev; $("annActive").checked = d.active === "1";
+      toast("Edit the form, then Publish to update this announcement");
+      window._editingAnn = id;
+      return;
+    }
+    const reason = prompt(`Reason to ${d.active === "1" ? "show" : "hide"} this announcement:`, "");
+    if (!reason) return;
+    await run(() => rpc("admin_save_announcement", { p_id: id, p_title: d.title, p_body: d.body, p_severity: d.sev, p_active: d.active === "1", p_expires_at: null, p_reason: reason }), "Updated");
+    loadControls();
+    return;
+  }
+  const cl = e.target.closest("[data-commentlock]");
+  if (cl) {
+    const locking = cl.dataset.locked === "1";
+    const reason = prompt(`${locking ? "Reason to turn off comments on this post" : "Reason to turn comments back on"} (logged):`, "");
+    if (!reason) return;
+    await run(() => rpc("admin_set_post_comments_locked", { p_post_id: Number(cl.dataset.commentlock), p_locked: locking, p_reason: reason }), locking ? "Comments turned off for this post" : "Comments back on");
+    openPost(cl.dataset.commentlock);
   }
 });
 
